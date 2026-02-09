@@ -1,0 +1,30 @@
+{% extends "goodjob/layout.html" %}
+{% load static %}
+
+{% block body %}
+<div class="row justify-content-center py-5">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5>Invite Members to "{{ board.name }}"</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form.emails.label_tag }}
+                    {{ form.emails }}
+                    {% if form.emails.errors %}
+                        <div class="text-danger mt-1">{{ form.emails.errors }}</div>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary mt-3 w-100">Send Invitations</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+  <div class="mt-4 text-center">
+        <a href="{% url 'index' %}" class="btn btn-outline-secondary">
+            ← Back to Job Boards
+        </a>
+    </div>
+{% endblock %}

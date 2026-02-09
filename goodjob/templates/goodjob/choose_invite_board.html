@@ -1,0 +1,27 @@
+{% extends "goodjob/layout.html" %}
+{% block body %}
+<div class="container py-4">
+    <h1 class="mb-4">Invite Members</h1>
+
+    {% if boards %}
+        <p>Select a job board to invite members to:</p>
+        <div class="list-group">
+            {% for board in boards %}
+            <a href="{% url 'invite_to_board' board.id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                {{ board.name }}
+                <small class="text-muted">Created by {{ board.created_by.username }}</small>
+            </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-warning">
+            You are not an admin of any job boards yet.
+        </div>
+    {% endif %}
+    <div class="mt-4 text-center">
+        <a href="{% url 'index' %}" class="btn btn-outline-secondary">
+            ← Back to Job Boards
+        </a>
+    </div>
+</div>
+{% endblock %}

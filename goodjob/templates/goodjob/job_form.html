@@ -1,0 +1,41 @@
+{% extends "goodjob/layout.html" %}
+
+{% block body %}
+<div class="container my-4">
+    <div class="card shadow-sm mx-auto" style="max-width: 600px;">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Invite Members to "{{ board.name }}"</h5>
+            <small class="text-muted">Created by {{ board.created_by.username }}</small>
+        </div>
+
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    {{ form.emails.label_tag }}
+                    {{ form.emails }}
+                    {% if form.emails.help_text %}
+                        <div class="form-text">{{ form.emails.help_text }}</div>
+                    {% endif %}
+                    {% if form.emails.errors %}
+                        <div class="text-danger small mt-1">{{ form.emails.errors.as_text|linebreaksbr }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary btn-lg">Send Invitations</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card-footer text-muted">
+            Invitations will be sent to the email addresses provided.
+        </div>
+    </div>
+</div>
+  <div class="mt-4 text-center">
+        <a href="{% url 'index' %}" class="btn btn-outline-secondary">
+            ← Back to Job Boards
+        </a>
+    </div>
+{% endblock %}

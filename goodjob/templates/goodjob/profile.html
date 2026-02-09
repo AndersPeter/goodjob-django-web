@@ -1,0 +1,193 @@
+{% extends "goodjob/layout.html" %}
+{% load static %}
+
+{% block body %}
+{% if user.is_authenticated %}
+
+<div class="container my-4">
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body d-flex justify-content-between align-items-center">
+
+            <div>
+                <h2 class="mb-0">{{ user_profile.username }}</h2>
+                <small class="text-muted">{{ user_profile.email }}</small>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-secondary">
+                    Member of {{ boards|length }} board{{ boards|length|pluralize }}
+                </span>
+
+                <span class="badge bg-secondary">
+                    {{ assigned_jobs|length }} job{{ assigned_jobs|length|pluralize }} assigned
+                </span>
+            </div>
+
+        </div>
+    </div>
+
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">Jobs Assigned to You</h5>
+    </div>
+    <div class="card-body">
+        {% if assigned_jobs %}
+            <ul class="list-group list-group-flush">
+                {% for job in assigned_jobs %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ job.title }}</strong>
+                        <small class="text-muted">({{ job.jobboard.name }})</small>
+                    </div>
+                    <span class="badge {% if job.status == 'done' %}bg-success{% else %}bg-warning{% endif %}">
+                        {{ job.get_status_display }}
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-muted mb-0">No jobs assigned to you.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if manageable_jobs %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-light">
+        <h5 class="mb-0">Jobs You Can Manage</h5>
+        <small class="text-muted">Visible only to admins and board creators</small>
+    </div>
+    <div class="card-body">
+        <ul class="list-group list-group-flush">
+            {% for job in manageable_jobs %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+
+                <div>
+                    <strong>{{ job.title }}</strong>
+                    <small class="text-muted">({{ job.jobboard.name }})</small>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <a href="{% url 'edit_job' job.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+
+                    <form method="post" action="{% url 'delete_job' job.id %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger"
+                                onclick="return confirm('Delete this job?');">
+                            Delete
+                        </button>
+                    </form>
+
+                    <span class="badge {% if job.status == 'done' %}bg-success{% else %}bg-warning{% endif %}">
+                        {{ job.get_status_display }}
+                    </span>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+    <h4 class="mb-3">Job Boards</h4>
+
+    <div class="row g-4">
+        {% for board in boards %}
+        <div class="col-12">
+            <div class="card shadow-sm">
+
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>{{ board.name }}</strong>
+                    <small class="text-muted">
+                        Created by {{ board.created_by.username }}
+                    </small>
+                </div>
+
+                <div class="card-body">
+
+                    <div class="row text-center mb-3">
+                        <div class="col">
+                            <div class="fw-semibold">{{ board.jobs.count }}</div>
+                            <small class="text-muted">Jobs</small>
+                        </div>
+                        <div class="col">
+                            <div class="fw-semibold">{{ board.member_count }}</div>
+                            <small class="text-muted">Members</small>
+                        </div>
+                        <div class="col">
+                            <div class="fw-semibold">{{ board.jobs_done_count }}</div>
+                            <small class="text-muted">Done</small>
+                        </div>
+                        <div class="col">
+                            <div class="fw-semibold">{{ board.jobs_open_count }}</div>
+                            <small class="text-muted">Open</small>
+                        </div>
+                    </div>
+
+                    <h6 class="mb-2">Members</h6>
+                    <ul class="list-group list-group-flush mb-3">
+                        {% for membership in board.memberships.all %}
+                        <li class="list-group-item py-1 d-flex justify-content-between align-items-center">
+                            <span>
+                                {{ membership.user.username }}
+                                {% if membership.role == "admin" or membership.user == board.created_by %}
+                                    <span class="badge bg-primary ms-2">Admin</span>
+                                {% else %}
+                                    <span class="badge bg-success ms-2">Member</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+
+                    {% if board.pending_invitations %}
+                        <h6 class="text-warning">Pending Invitations</h6>
+                        <ul class="list-group list-group-flush">
+                            {% for invite in board.pending_invitations %}
+                            <li class="list-group-item py-1 text-muted">
+                                {{ invite.email }}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-muted small mb-0">No pending invitations</p>
+                    {% endif %}
+
+                </div>
+
+                <div class="card-footer d-flex justify-content-between align-items-center text-muted small">
+                    <span>Created {{ board.created_at|date:"d M Y" }}</span>
+
+                    {% if board.can_delete %}
+                    <form method="post"
+                          action="{% url 'delete_jobboard' board.id %}"
+                          onsubmit="return confirm('Delete this board permanently?');">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger">
+                            Delete Board
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+
+            </div>
+        </div>
+        {% empty %}
+        <p class="text-muted text-center">
+            You are not a member of any job boards yet.
+        </p>
+        {% endfor %}
+    </div>
+
+    <div class="mt-4 text-center">
+        <a href="{% url 'index' %}" class="btn btn-outline-secondary">
+            ← Back to Job Boards
+        </a>
+    </div>
+
+</div>
+
+{% endif %}
+{% endblock %}

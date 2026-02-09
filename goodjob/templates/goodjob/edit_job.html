@@ -1,0 +1,16 @@
+{% extends "goodjob/layout.html" %}
+{% load static %}
+
+{% block body %}
+<div class="container my-4">
+    <h3>Edit Job: {{ job.title }}</h3>
+
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <a href="{% url 'profile' %}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

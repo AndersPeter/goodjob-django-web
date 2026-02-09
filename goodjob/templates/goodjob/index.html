@@ -1,0 +1,157 @@
+{% extends "goodjob/layout.html" %}
+{% load static %}
+
+{% block body %}
+{% if user.is_authenticated %}
+    <div class="card-header d-flex justify-content-between align-items-center mb-3">
+        <h1 class="mb-0">Job Boards</h1>
+        <a href="{% url 'create_jobboard' %}" class="btn btn-primary btn-sm">+ New Job Board</a>
+    </div>
+
+    <div class="row g-4">
+    {% for board in jobboards %}
+        <div class="col-12">
+            <div class="card shadow-sm h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">{{ board.name }}</h5>
+                    <small class="text-muted">Created by {{ board.created_by.username }}</small>
+                </div>
+
+                <div class="card-body">
+
+                    {% if board.jobs.exists %}
+                        <!-- Jobs Table Header -->
+                        <div class="row fw-bold border-bottom py-2">
+                            <div class="col text-center">Title</div>
+                            <div class="col text-center">Description</div>
+                            <div class="col text-center">Assignees</div>
+                            <div class="col text-center">Deadline</div>
+                            <div class="col text-center">Status</div>
+                            <div class="col text-center">Rating</div>
+                            <div class="col text-center">Comments</div>
+                        </div>
+
+                        {% for job in board.jobs.all %}
+                            <div class="row border-bottom py-2 align-items-center p-3 mb-4">
+                                <div class="col text-center fw-semibold">{{ job.title }}</div>
+                                <div class="col">{{ job.description }}</div>
+
+                                <div class="col">
+                                    <!-- Assigned users -->
+                                    <ul class="list-group mb-2">
+                                        {% for member in job.assigned_users_list %}
+                                        <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+                                            {{ member.username }}
+                                            {% if board.current_user_membership and board.current_user_membership.role == "admin" %}
+                                            <form method="post" action="{% url 'remove_user_from_job' job.id member.id %}" class="m-0 p-0">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger px-2 py-0">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                        </li>
+                                        {% empty %}
+                                        <li class="list-group-item py-1 text-muted">No users assigned yet.</li>
+                                        {% endfor %}
+                                    </ul>
+
+                                    <!-- Assign member dropdown (admin only) -->
+                                    {% if board.current_user_membership and board.current_user_membership.role == "admin" and board.memberships_list|length > job.assigned_users_list|length %}
+                                    <form method="post" action="{% url 'assign_user_to_job' job.id %}">
+                                        {% csrf_token %}
+                                        <select name="user_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                                            <option value="" selected disabled>Select member…</option>
+                                            {% for member in board.memberships_list %}
+                                                {% if member not in job.assigned_users_list %}
+                                                <option value="{{ member.id }}">{{ member.username }}</option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </select>
+                                    </form>
+                                    {% endif %}
+
+                                    <!-- Invite members button (always visible for admins) -->
+                                    {% if board.current_user_membership and board.current_user_membership.role == "admin" %}
+                                    <a href="{% url 'invite_to_board' board.id %}" class="btn btn-outline-primary btn-sm mt-2 w-100">
+                                        Invite members to board
+                                    </a>
+                                    {% endif %}
+                                </div>
+
+                                <div class="col text-center">{% if job.deadline %}<small class="text-muted">{{ job.deadline|date:"Y-m-d H:i" }}</small>{% endif %}</div>
+
+                                <div class="col text-center">
+                                    <div class="dropdown">
+                                        <button class="btn dropdown-toggle" type="button" id="statusDropdown{{ job.id }}" data-bs-toggle="dropdown">
+                                            {{ job.get_status_display }}
+                                        </button>
+                                        <ul class="dropdown-menu" aria-labelledby="statusDropdown{{ job.id }}">
+                                            {% for code, label in job.STATUS_CHOICES %}
+                                            <li>
+                                                <a class="dropdown-item status-option" href="#" data-job-id="{{ job.id }}" data-status="{{ code }}">{{ label }}</a>
+                                            </li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+                                </div>
+
+                                <div class="col text-center">
+                                    <div class="job-rating-container d-flex justify-content-center align-items-center star-rating" data-job-id="{{ job.id }}">
+                                        <form id="rating-form-{{ job.id }}" action="{% url 'rate_job' job.id %}" method="post" class="d-flex">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="score" id="rating-score-{{ job.id }}" value="{{ job.user_rating|default:0 }}">
+                                            <div class="d-flex gap-1">
+                                                {% for _ in "12345" %}
+                                                <span class="star" data-value="{{ forloop.counter }}">&#9733;</span>
+                                                {% endfor %}
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <div class="col text-center">
+                                    <a href="{% url 'comment_job' job.id %}" class="link-secondary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">
+                                        Comments
+                                    </a>
+                                </div>
+                            </div>
+                            {% if board.current_user_membership and board.current_user_membership.role == "admin" %}
+                            <div class="mt-3">
+                                <a href="{% url 'create_job' %}?jobboard={{ board.id }}" class="btn btn-primary w-100 mb-2">+ Add job</a>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+
+                    {% else %}
+                        <div class="row">
+                            <div class="col text-muted text-center p-3">No jobs on this board yet.</div>
+
+                            {% if board.current_user_membership and board.current_user_membership.role == "admin" %}
+                            <div class="mt-3">
+                                <a href="{% url 'create_job' %}?jobboard={{ board.id }}" class="btn btn-primary w-100 mb-2">+ Add job</a>
+                                <a href="{% url 'invite_to_board' board.id %}" class="btn btn-outline-primary w-100">Invite members to board</a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="card-footer text-muted small">
+                    Created on {{ board.created_at|date:"d M Y H:i" }}
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <p class="text-center text-muted py-3">No job boards available.</p>
+    {% endfor %}
+    </div>
+
+{% else %}
+    <div class="text-center py-5">
+        <p class="text-muted">You are not logged in. Would you like to:</p>
+        <a class="btn btn-primary me-2" href="{% url 'login' %}">Login</a>
+        <a class="btn btn-primary" href="{% url 'register' %}">Register</a>
+    </div>
+{% endif %}
+{% endblock %}
