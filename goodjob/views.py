@@ -9,6 +9,8 @@ from django.utils import timezone
 from django.urls import reverse
 from django.core.mail import send_mail
 from django.conf import settings
+from django.db.models import Prefetch
+from django.shortcuts import render
 
 from .models import JobBoard, Job, Membership, JobRating, JobComment, JobAssignment, Invitation
 from .forms import JobForm, InviteMembersForm
@@ -16,45 +18,64 @@ from .forms import JobForm, InviteMembersForm
 User = get_user_model()
 
 # Core features - index, create_job, create_jobboard, delete and edit
-def index(request):
-    jobboards = JobBoard.objects.prefetch_related(
-        "jobs__assignees",
-        "memberships__user"
-    ).order_by("id")
 
-    user_memberships = {}
+#Index
+def index(request):
+    user_memberships = {} #user membership dict
+    user_ratings_dict = {} #user ratings dict
+
+    # Create access to user memberships
     if request.user.is_authenticated:
         memberships = Membership.objects.filter(user=request.user)
         user_memberships = {m.jobboard_id: m for m in memberships}
 
-    job_ids = []
-    for board in jobboards:
-        board.memberships_list = [m.user for m in board.memberships.all()]  
-        for job in board.jobs.all():
-            job.user_rating = 0
-            job.assigned_users_list = list(job.assignees.all())
-            job_ids.append(job.id)
+    # Prefetch jobs and assignees
+    job_prefetch = Prefetch("jobs", queryset=Job.objects.prefetch_related("assignees"))
+    jobboards = JobBoard.objects.prefetch_related(
+        job_prefetch,
+        "memberships__user"
+    ).order_by("id")
 
+    # For rating -> collect all job ID
+    job_ids = [
+        job.id
+        for board in jobboards
+        for job in board.jobs.all()
+    ]
+
+    # Preload current user's ratings for the jobs from above
     if request.user.is_authenticated and job_ids:
-        user_ratings = JobRating.objects.filter(job_id__in=job_ids, rater=request.user)
-        ratings_dict = {r.job_id: r.score for r in user_ratings}
-        for board in jobboards:
-            for job in board.jobs.all():
-                job.user_rating = ratings_dict.get(job.id, 0)
+        ratings = JobRating.objects.filter(job_id__in=job_ids, rater=request.user)
+        user_ratings_dict = {r.job_id: r.score for r in ratings}
 
+    # Attach membershios, assignes and ratings to the boards and jobs
     for board in jobboards:
+        # List of users
+        board.memberships_list = [m.user for m in board.memberships.all()]
+
+        # Current user's membership in the board
         board.current_user_membership = user_memberships.get(board.id)
 
-    return render(request, "goodjob/index.html", {
-        "jobboards": jobboards,
-        "status_choices": Job.STATUS_CHOICES,
-    })
+        for job in board.jobs.all():
+            job.assigned_users_list = list(job.assignees.all())
+            job.user_rating = user_ratings_dict.get(job.id, 0)
 
+    #Return render the view
+    return render(
+        request,
+        "goodjob/index.html",
+        #attach the jobboard and the status choices
+        {
+            "jobboards": jobboards,
+            "status_choices": Job.STATUS_CHOICES,
+        }
+    )
 
+#Create Jobboard
 @login_required
 def create_jobboard(request):
     if request.method == "POST":
-        name = request.POST.get("name", "").strip()
+        name = request.POST.get("name", "").strip() #strip 
 
         if not name:
             return render(
@@ -236,7 +257,7 @@ def comment_job(request, job_id):
     })
 
 
-# User management: profile, login/logout/register
+# User management: login/logout/register
 
 def login_view(request):
     if request.method == "POST":
